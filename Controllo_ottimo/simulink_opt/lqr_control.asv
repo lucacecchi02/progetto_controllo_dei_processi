@@ -1,0 +1,48 @@
+%% =====================================
+%   LQR - Stabilizzazione Ballbot 2D
+%   (6 stati: theta_x, theta_y, omega_x, omega_y, v_x, v_y)
+% =====================================
+clc; clear;
+disp('⚙️  LQR per stabilizzazione Ballbot 2D (6 stati)');
+
+%% --- Caricamento modello ---
+load('linear_ballbot6_num.mat', 'A_num', 'B_num');
+
+%% --- Verifica dimensioni ---
+n = size(A_num,1);
+m = size(B_num,2);
+fprintf('Sistema di ordine %d con %d ingressi.\n', n, m);
+
+%% --- Definizione pesi LQR ---
+% Dai più peso a theta, omega e v rispetto a y
+% Più grande Q ⇒ più precisione
+% Più grande R ⇒ meno sforzo di controllo
+
+Q = diag([50, 50, 5, 5, 2, 2]);   % penalizza stati (theta, omega, velocità)
+R = diag([0.1, 0.1]);             % penalizza gli ingressi (sforzo motore)
+
+%% --- Calcolo guadagno LQR ---
+[K, S, e] = lqr(A_num, B_num, Q, R);
+
+disp('Guadagno LQR K = ');
+disp(K);
+disp('Poli del sistema chiuso:');
+disp(eig(A_num - B_num*K));
+
+%% --- Sistema chiuso ---
+A_cl = A_num - B_num*K;
+
+%% --- Analisi stabilità ---
+if all(real(eig(A_cl)) < 0)
+    disp('✅ Sistema stabilizzato con LQR.');
+else
+    warning('⚠️  Alcuni poli hanno parte reale positiva!');
+end
+
+%% --- Simulazione della risposta libera ---
+x0 = [5*pi/180; -3*pi/180; 0; 0; 0; 0];   % stato iniziale (inclinazione)
+t = 0:0.01:3;
+
+%% --- Salvataggio per Simulink ---
+save('lqr_gain_ballbot.mat','K','A_num','B_num');
+disp('✅ Guadagno LQR salvato: "lqr_gain_ballbot.mat"');

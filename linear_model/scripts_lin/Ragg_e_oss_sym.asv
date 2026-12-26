@@ -1,0 +1,149 @@
+%% ====================================
+%% Raggiungibilità e Osservabilità
+%% ====================================
+
+% Carica matrici linearizzate numeriche e simboliche
+load('linear_matrices.mat');   
+load('sym_matrices.mat');     
+
+
+C=[0 0 1 0 0 0 0 0;
+   0 0 0 1 0 0 0 0];
+
+D = zeros(size(C,1), size(B_num,2));
+size(A_num)
+size(B_num)
+size(C)
+size(D)
+
+
+%% Sistema numerico
+sys = ss(A_num,B_num,C,D);
+n = size(sys.A,1);
+
+%% --- RAGGIUNGIBILITÀ numerica ---
+R = ctrb(sys);
+rank_R = rank(R);
+
+disp('--- MATRICE DI RAGGIUNGIBILITA'' (numerica) ---');
+disp(R);
+disp(['Rank(R) = ', num2str(rank_R), ' su ', num2str(n)]);
+
+if rank_R == n
+    disp('Il sistema numerico è completamente raggiungibile');
+else
+    disp('Il sistema numerico NON è completamente raggiungibile');
+end
+
+%% --- OSSERVABILITÀ numerica ---
+O = obsv(sys);
+rank_O = rank(O);
+
+disp(' ');
+disp('--- MATRICE DI OSSERVABILITA'' (numerica) ---');
+disp(O);
+disp(['Rank(O) = ', num2str(rank_O), ' su ', num2str(n)]);
+
+if rank_O == n
+    disp('Il sistema numerico è completamente osservabile');
+else
+    disp('Il sistema numerico NON è completamente osservabile');
+end
+
+%% --- RAGGIUNGIBILITÀ simbolica (ricorsiva) ---
+R_sym = sym(B_eq);  
+A_power = sym(B_eq);
+for k = 1:n-1
+    A_power = A_eq * A_power;
+    R_sym = [R_sym, A_power];
+end
+disp('--- MATRICE DI RAGGIUNGIBILITA'' (simbolica) ---');
+disp(R_sym);
+
+%% --- OSSERVABILITÀ simbolica (ricorsiva) ---
+O_sym = sym(C);    
+C_power = sym(C);
+for k = 1:n-1
+    C_power = C_power * A_eq;
+    O_sym = [O_sym; C_power];
+end
+disp('--- MATRICE DI OSSERVABILITA'' (simbolica) ---');
+disp(O_sym);
+
+%% --- Assunzioni sui parametri simbolici ---
+syms M_sym Jtheta_sym Jphi_sym g_sym bx_sym by_sym ctheta_sym cphi_sym real
+assume(M_sym > 0);
+assume(Jtheta_sym > 0);
+assume(Jphi_sym > 0);
+assume(g_sym > 0);
+assume(by_sym ~= 0);
+
+%% --- Calcolo rango simbolico ---
+rank_R_sym = rank(R_sym);
+rank_O_sym = rank(O_sym);
+
+disp(['Rango simbolico R: ', num2str(rank_R_sym)]);
+disp(['Rango simbolico O: ', num2str(rank_O_sym)]);
+
+%% --- Calcolo rango simbolico rigoroso tramite RREF con isAlways ---
+R_rref = rref(R_sym);      % forma ridotta di Gauss-Jordan simbolica
+O_rref = rref(O_sym);
+
+% Funzione per contare righe non nulle simbolicamente
+rank_sym = @(M) sum(~arrayfun(@(i) isAlways(all(M(i,:) == 0)), 1:size(M,1)));
+
+rank_R_sym = rank_sym(R_rref);
+rank_O_sym = rank_sym(O_rref);
+
+disp(['Rango simbolico RREF R: ', num2str(rank_R_sym)]);
+disp(['Rango simbolico RREF O: ', num2str(rank_O_sym)]);
+
+save('rang_e_oss_matrix.mat', 'R', 'O', 'R_sym', 'O_sym');
+
+%% --- Esportazioni LaTeX ---
+fid = fopen('R_sym.tex','w'); fprintf(fid, '%s', latex(sym(R_sym))); fclose(fid);
+fid = fopen('O_sym.tex','w'); fprintf(fid, '%s', latex(sym(O_sym))); fclose(fid);
+disp('Matrici simboliche esportate in LaTeX: R_sym, O_sym');
+
+%% ====================================
+%% Stati NON controllabili
+%% ====================================
+
+%% Matrice di raggiungibilità
+R = ctrb(A_num, B_num);
+
+%% Rango numerico
+tol = 1e-8;   % puoi regolarlo se serve
+rango_R = rank(R, tol);
+
+disp(['Rango della matrice di raggiungibilità = ', num2str(rango_R)]);
+
+%% Stati NON controllabili
+dim_unctrl = size(A_num,1) - rango_R;
+disp(['Numero stati NON controllabili = ', num2str(dim_unctrl)]);
+
+% Base del sottospazio non controllabile (usando la stessa tolleranza)
+null_R = null(R, tol);
+
+%% ===============================
+%% Classificazione degli stati: stabili, instabili, marginali e non controllabili
+%% ===============================
+
+states = {'x','xdot','y','ydot','z','zdot','theta','thetadot','phir','phirdot','psi','psidot'};
+
+% Autovalori numerici
+[V,D] = eig(A_num);
+lambda = diag(D);
+
+%% --- Stati non controllabili (tutti i vettori della base) ---
+R = ctrb(A_num, B_num);
+tol = 1e-8;
+R_rref = rref(R, tol);
+% Trova righe tutte nulle → stati non controllabili
+noncont_states_idx = find(all(abs(R_rref) < tol, 2));
+noncont_states = states(noncont_states_idx);
+
+disp(['Numero di stati NON controllabili = ', num2str(length(noncont_states))]);
+disp('Stati non controllabili:');
+disp(noncont_states);
+

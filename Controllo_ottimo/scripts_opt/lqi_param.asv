@@ -1,0 +1,58 @@
+%% LQI per Ballbot 8 stati – Tracking posizione
+clc; clear;
+disp("🎯 LQI tracking posizione Ballbot 2D (8 stati)");
+
+% Carica modello
+load('linear_ballbot8_num.mat','A_num','B_num');
+A = A_num; 
+B = B_num;
+
+% Stati: [px py vx vy thx thy wx wy]
+% Integro EP SOLO sulle posizioni -> 2 integratori
+C_p = [1 0 0 0 0 0 0 0;
+       0 1 0 0 0 0 0 0];
+
+n = size(A,1);   % 8 stati
+m = size(B,2);   % 2 ingressi
+p = size(C_p,1); % 2 uscite integrate
+
+%% --- Sistema aumentato (10 stati) ---
+% x_aug = [ x ; z ]  con z integratore errore posizione
+Aaug = [A,          zeros(n,p);
+        C_p,       zeros(p,p)];
+
+Baug = [B;
+        zeros(p,m)];
+
+%% --- Pesi LQR (Bryson-based, morbidi ma con tracking preciso) ---
+px_max = 7.0;
+py_max = 7.0;
+v_max  = 0.75;
+th_max = 0.45;
+om_max = 4.0;
+u_max  = 6.0;
+
+Qx = diag([
+    1/px_max^2, 1/py_max^2, ...
+    1/v_max^2,  1/v_max^2, ...
+    1/th_max^2, 1/th_max^2, ...
+    1/om_max^2, 1/om_max^2]);
+
+Qx = 80 * Qx;   % scala globale per risposta più pronta
+Qi = 50 * eye(p);  % integrazione forte su posizione
+
+Qaug = blkdiag(Qx, Qi);
+R = (1/u_max^2) * eye(m);
+
+%% --- LQI ---
+[Kaug, S, e_cl] = lqr(Aaug, Baug, Qaug, R);
+
+Kx_lqi = Kaug(:, 1:n);
+Ki = Kaug(:, n+1:end);
+
+disp("Autovalori chiusi:");
+disp(e_cl);
+
+%% Salva guadagni
+save('lqi_tracking_ballbot.mat','Kx_lqi','Ki','Qaug','R');
+disp("💾 Salvato: lqi_tracking_ballbot8.mat");
