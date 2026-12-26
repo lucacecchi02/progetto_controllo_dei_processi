@@ -108,9 +108,4 @@ Tempo di campionamento comune: `Ts = 0.00468 s`.
 | `thx`, `thy` [rad] | ±0.75 | ±0.45 |
 | `wx`, `wy` [rad/s] | ±9 | ±4 |
 
-## Problemi noti
 
-- `setup_workspace.m` non esporta `XtheoSim`, che `optimal_control_sim` sembra richiedere.
-- `check_diagonality.m`: `diag_abs / 1+off_sum` equivale a `diag_abs + off_sum`. Probabilmente si intendeva `diag_abs / (1+off_sum)`.
-- `stability_analisis.m`: l'ordine di `state_names` non corrisponde allo stato (`px`, `py` sono in testa). Inoltre `stabilizable` resta indefinita se il rango non è pieno.
-- `ballbot_nonlinear.m`: la funzione si chiama `ballbot_nonlinear8`, diversamente dal file.
